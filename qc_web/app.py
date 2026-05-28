@@ -83,6 +83,30 @@ WEB_HOST = "0.0.0.0"
 WEB_PORT = 5057
 
 
+def lan_ip_candidates():
+    """Semua IPv4 LAN kandidat (untuk diakses dari HP di WiFi yg sama).
+
+    Urutkan 192.168.x.x dulu (paling mungkin WiFi/router), lalu 10.x, baru
+    sisanya. Buang loopback & APIPA. VPN (WARP) / Hyper-V virtual tetap
+    muncul tapi di urutan paling akhir.
+    """
+    ips = set()
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            ips.add(info[4][0])
+    except Exception:
+        pass
+    ips = {ip for ip in ips if not ip.startswith("127.") and not ip.startswith("169.254.")}
+
+    def rank(ip):
+        if ip.startswith("192.168."):
+            return 0
+        if ip.startswith("10."):
+            return 1
+        return 2
+    return sorted(ips, key=rank)
+
+
 # ============================================================
 # KONEKSI SHEET (mandiri — tidak import run_qc.py supaya tidak
 # menyeret dependency tkinter/pygame ke proses web)
@@ -523,18 +547,6 @@ def create_app():
             conn_error=app.config["CONN_ERROR"],
         )
 
-    @app.route("/stok-masuk/suggest")
-    def stok_masuk_suggest():
-        svc = stok_masuk_svc()
-        q = (request.args.get("sku") or "").strip()
-        items = []
-        if svc and q:
-            try:
-                items = svc.suggest(q)
-            except Exception:  # noqa: BLE001
-                items = []
-        return render_template("partials/_sm_suggest.html", items=items, q=q)
-
     @app.route("/stok-masuk", methods=["POST"])
     def stok_masuk_submit():
         svc = stok_masuk_svc()
@@ -564,22 +576,52 @@ def create_app():
         if pcs <= 0:
             return _result("Jumlah pcs harus lebih dari 0.", "error", {"playMismatch": ""})
 
-        nama = svc.lookup_nama(sku)
         try:
             entry = svc.append(sku, pcs)
         except Exception as e:  # noqa: BLE001
             return _result(f"Gagal simpan ke LOG_MASUK: {e}", "error",
                            {"playMismatch": ""})
 
-        if nama is None:
-            msg = f"✔ Tersimpan: SKU {entry.sku} — {entry.pcs} pcs (⚠ SKU tidak ada di DATABASE_STIKER)"
-            kind = "warn"
-        else:
-            msg = f"✔ Tersimpan: {entry.sku} {nama} — {entry.pcs} pcs"
-            kind = "ok"
-        return _result(msg, kind,
+        msg = f"✔ Tersimpan: {entry.sku} — {entry.pcs} pcs"
+        return _result(msg, "ok",
                        {"playComplete": "", "smSaved": "", "qcSpeak": {"text": "Tersimpan"}},
                        entry=entry)
+
+    @app.route("/qr")
+    def qr_page():
+        """Halaman QR code untuk URL Stasiun QC web (scan dari HP).
+
+        Default target /stok-masuk (use-case utama). Bisa di-override via
+        ?path=/ atau ?path=/stok-masuk.
+        """
+        path = request.args.get("path") or "/stok-masuk"
+        if not path.startswith("/"):
+            path = "/" + path
+        ips = lan_ip_candidates()
+        chosen = request.args.get("ip") or (ips[0] if ips else "")
+        url = f"http://{chosen}:{WEB_PORT}{path}" if chosen else ""
+        svg = ""
+        if url:
+            import io
+            import qrcode
+            from qrcode.image.svg import SvgPathImage
+            qr = qrcode.QRCode(
+                version=None, error_correction=qrcode.constants.ERROR_CORRECT_M,
+                box_size=10, border=2,
+            )
+            qr.add_data(url)
+            qr.make(fit=True)
+            buf = io.BytesIO()
+            qr.make_image(image_factory=SvgPathImage).save(buf)
+            svg = buf.getvalue().decode("utf-8")
+            # Buang prolog <?xml ...?> supaya bisa di-inline di HTML.
+            if svg.startswith("<?xml"):
+                end = svg.find("?>")
+                if end >= 0:
+                    svg = svg[end + 2:].lstrip()
+        return render_template(
+            "qr.html", url=url, svg=svg, ips=ips, chosen=chosen, path=path,
+        )
 
     @app.route("/stok-masuk/hapus/<int:row>", methods=["POST"])
     def stok_masuk_hapus(row):

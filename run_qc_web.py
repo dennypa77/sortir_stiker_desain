@@ -11,49 +11,26 @@ Penggunaan:
 Catatan: ini berjalan BERDAMPINGAN dengan run_qc.py (desktop). Tidak ada file
 desktop yang diubah.
 """
-import socket
 import threading
 import webbrowser
 
-from qc_web.app import create_app, WEB_HOST, WEB_PORT
-
-
-def _lan_ip_candidates():
-    """Semua IPv4 LAN kandidat (untuk diakses dari HP di WiFi yang sama).
-
-    Catatan: kalau ada VPN (mis. Cloudflare WARP) atau adapter virtual
-    (Hyper-V/WSL), IP-nya ikut muncul tapi BUKAN untuk HP. IP LAN biasanya
-    diawali 192.168.x.x. Makanya kita tampilkan semua, biar bisa dipilih.
-    """
-    ips = set()
-    try:
-        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
-            ips.add(info[4][0])
-    except Exception:
-        pass
-    # Buang loopback & APIPA (169.254.x.x = tidak dapat IP dari router).
-    ips = {ip for ip in ips if not ip.startswith("127.") and not ip.startswith("169.254.")}
-
-    def rank(ip):
-        if ip.startswith("192.168."):
-            return 0  # paling mungkin LAN WiFi/router
-        if ip.startswith("10."):
-            return 1
-        return 2  # 172.x sering VPN WARP / Hyper-V
-    return sorted(ips, key=rank)
+from qc_web.app import create_app, WEB_HOST, WEB_PORT, lan_ip_candidates
 
 
 def main():
     app = create_app()
     local_url = f"http://127.0.0.1:{WEB_PORT}/"
-    candidates = _lan_ip_candidates()
+    qr_url = f"http://127.0.0.1:{WEB_PORT}/qr"
+    candidates = lan_ip_candidates()
     # Buka browser PC ~1 dtk setelah server siap (pakai localhost, bukan 0.0.0.0).
     threading.Timer(1.0, lambda: webbrowser.open(local_url)).start()
     print("=" * 60)
     print("Stasiun QC web berjalan.  (Ctrl+C untuk berhenti)")
-    print(f"  Di PC ini   : {local_url}")
+    print(f"  Di PC ini    : {local_url}")
+    print(f"  Scan QR (HP) : {qr_url}    <-- buka ini di browser PC,")
+    print( "                                 HP scan dgn kamera, langsung jalan.")
     if candidates:
-        print("  Dari HP/LAN : coba salah satu URL di bawah (HP di WiFi yg sama):")
+        print("  Dari HP/LAN : atau ketik manual salah satu URL ini di HP:")
         for ip in candidates:
             tag = "  <- biasanya ini (LAN)" if ip.startswith("192.168.") else ""
             print(f"      http://{ip}:{WEB_PORT}/{tag}")

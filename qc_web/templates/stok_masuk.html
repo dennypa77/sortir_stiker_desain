@@ -13,6 +13,7 @@
     <a href="{{ url_for('index') }}" class="sm-back">← QC Resi</a>
     <h2>Input Stok Masuk</h2>
     <p class="muted">Hitung fisik → ketik SKU → isi jumlah → Simpan. Langsung masuk ke sheet LOG_MASUK.</p>
+    <a href="{{ url_for('qr_page', path='/stok-masuk') }}" class="sm-back" target="_blank">📱 Tampilkan QR halaman ini</a>
   </div>
 
   <form id="sm-form" class="sm-card"
@@ -21,12 +22,7 @@
     <label class="sm-label">SKU / ID Desain</label>
     <input type="text" name="sku" id="sm-sku" class="scan-input" autocomplete="off"
            inputmode="numeric" placeholder="mis. 445"
-           onkeydown="smSkuEnter(event)"
-           hx-get="{{ url_for('stok_masuk_suggest') }}"
-           hx-trigger="keyup changed delay:200ms"
-           hx-target="#sm-suggest" hx-swap="innerHTML">
-    <div id="sm-suggest" class="sm-suggest"></div>
-    <div id="sm-sku-nama" class="sm-sku-nama"></div>
+           onkeydown="smSkuEnter(event)">
 
     <label class="sm-label">Jumlah (pcs)</label>
     <div class="sm-total">Total: <span id="sm-total-num">0</span> pcs</div>
@@ -80,33 +76,10 @@
     document.getElementById('sm-pcs').value = smTotal;
   }
 
-  // ---- Auto-complete SKU ----
-  function smPick(sku, nama) {
-    document.getElementById('sm-sku').value = sku;
-    const lbl = document.getElementById('sm-sku-nama');
-    lbl.textContent = nama ? ('✓ ' + nama) : '⚠ SKU tidak ada di DATABASE_STIKER';
-    lbl.className = 'sm-sku-nama ' + (nama ? 'ok' : 'warn');
-    document.getElementById('sm-suggest').innerHTML = '';
-    document.getElementById('sm-manual').focus();
-  }
-  document.getElementById('sm-suggest').addEventListener('click', function (e) {
-    const btn = e.target.closest('.sm-suggest-item');
-    if (btn) smPick(btn.dataset.sku, btn.dataset.nama || '');
-  });
-  // Enter di kolom SKU = konfirmasi SKU lalu lompat ke jumlah (bukan submit).
+  // Enter di kolom SKU = lompat ke jumlah (bukan submit form).
   function smSkuEnter(ev) {
     if (ev.key !== 'Enter') return;
     ev.preventDefault();
-    const typed = document.getElementById('sm-sku').value.trim();
-    const items = document.querySelectorAll('#sm-suggest .sm-suggest-item');
-    let picked = false;
-    items.forEach(function (it) {
-      if (!picked && it.dataset.sku === typed) { smPick(it.dataset.sku, it.dataset.nama || ''); picked = true; }
-    });
-    if (!picked) {
-      document.getElementById('sm-suggest').innerHTML = '';
-      document.getElementById('sm-sku-nama').textContent = '';
-    }
     document.getElementById('sm-manual').focus();
   }
 
@@ -114,9 +87,6 @@
   document.body.addEventListener('smSaved', function () {
     document.getElementById('sm-form').reset();
     smReset();
-    const lbl = document.getElementById('sm-sku-nama');
-    lbl.textContent = ''; lbl.className = 'sm-sku-nama';
-    document.getElementById('sm-suggest').innerHTML = '';
     const i = document.getElementById('sm-sku'); if (i) i.focus();
   });
 

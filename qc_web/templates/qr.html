@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}QR untuk HP{% endblock %}
+{% block content %}
+<section class="qr-wrap">
+  <div class="qr-head">
+    <a href="{{ url_for('index') }}" class="sm-back">← QC Resi</a>
+    <h2>Scan QR ini dari HP</h2>
+    <p class="muted">
+      Buka kamera HP, arahkan ke QR di layar PC ini. HP akan langsung membuka
+      halaman <strong>{{ path }}</strong>. HP harus di WiFi yang sama dengan PC.
+    </p>
+  </div>
+
+  {% if not ips %}
+    <div class="banner banner-error">
+      ⚠ IP LAN PC tidak terdeteksi. Cek koneksi jaringan (jalankan <code>ipconfig</code>).
+    </div>
+  {% else %}
+    <div class="qr-card">
+      <div class="qr-svg">{{ svg|safe }}</div>
+      <div class="qr-url">{{ url }}</div>
+      <p class="muted qr-tip">
+        Tidak terbaca? Coba ganti IP — tombol di bawah (kalau ada beberapa kandidat).
+      </p>
+    </div>
+
+    {% if ips|length > 1 %}
+      <div class="qr-ip-picker">
+        <div class="qr-ip-label">Ganti IP:</div>
+        <div class="qr-ip-buttons">
+          {% for ip in ips %}
+            <a class="btn {% if ip == chosen %}btn-cyan{% else %}btn-grey{% endif %} btn-sm"
+               href="{{ url_for('qr_page', ip=ip, path=path) }}">{{ ip }}</a>
+          {% endfor %}
+        </div>
+        <p class="muted qr-tip">
+          Biasanya pilih yang diawali <code>192.168.</code> (LAN WiFi/router).
+          IP <code>172.x</code> kemungkinan VPN/virtual — HP tidak bisa menjangkaunya.
+        </p>
+      </div>
+    {% endif %}
+
+    <div class="qr-target-picker">
+      <div class="qr-ip-label">Target QR:</div>
+      <div class="qr-ip-buttons">
+        <a class="btn {% if path == '/stok-masuk' %}btn-green{% else %}btn-grey{% endif %} btn-sm"
+           href="{{ url_for('qr_page', ip=chosen, path='/stok-masuk') }}">Input Stok Masuk</a>
+        <a class="btn {% if path == '/' %}btn-green{% else %}btn-grey{% endif %} btn-sm"
+           href="{{ url_for('qr_page', ip=chosen, path='/') }}">Halaman QC (idle)</a>
+      </div>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}
