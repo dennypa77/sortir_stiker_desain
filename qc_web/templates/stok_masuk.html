@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}Input Stok Masuk{% endblock %}
+{% block content %}
+<section class="sm-wrap">
+  {% if conn_error %}
+    <div class="banner banner-error">
+      ⚠ Koneksi Google Sheet gagal: {{ conn_error }}<br>
+      <small>Set ulang via app.py → tab "Koneksi Gudang", lalu restart Stasiun QC web.</small>
+    </div>
+  {% endif %}
+
+  <div class="sm-head">
+    <a href="{{ url_for('index') }}" class="sm-back">← QC Resi</a>
+    <h2>Input Stok Masuk</h2>
+    <p class="muted">Hitung fisik → ketik SKU → isi jumlah → Simpan. Langsung masuk ke sheet LOG_MASUK.</p>
+  </div>
+
+  <form id="sm-form" class="sm-card"
+        hx-post="{{ url_for('stok_masuk_submit') }}" hx-target="#sm-feedback" hx-swap="innerHTML">
+
+    <label class="sm-label">SKU / ID Desain</label>
+    <input type="text" name="sku" id="sm-sku" class="scan-input" autocomplete="off"
+           inputmode="numeric" placeholder="mis. 445"
+           onkeydown="smSkuEnter(event)"
+           hx-get="{{ url_for('stok_masuk_suggest') }}"
+           hx-trigger="keyup changed delay:200ms"
+           hx-target="#sm-suggest" hx-swap="innerHTML">
+    <div id="sm-suggest" class="sm-suggest"></div>
+    <div id="sm-sku-nama" class="sm-sku-nama"></div>
+
+    <label class="sm-label">Jumlah (pcs)</label>
+    <div class="sm-total">Total: <span id="sm-total-num">0</span> pcs</div>
+    <div class="sm-chips">
+      <button type="button" class="chip" onclick="smAdd(10)">+10</button>
+      <button type="button" class="chip" onclick="smAdd(20)">+20</button>
+      <button type="button" class="chip" onclick="smAdd(50)">+50</button>
+      <button type="button" class="chip" onclick="smAdd(100)">+100</button>
+      <button type="button" class="chip chip-loose" onclick="smAdd(1)">+1 lepas</button>
+      <button type="button" class="chip chip-reset" onclick="smReset()">reset</button>
+    </div>
+    <label class="sm-manual">atau ketik manual:
+      <input type="number" id="sm-manual" min="0" inputmode="numeric" placeholder="0"
+             oninput="smManual(this.value)">
+    </label>
+    <input type="hidden" name="pcs" id="sm-pcs" value="0">
+
+    <button type="submit" class="btn btn-green btn-block btn-lg">SIMPAN KE LOG MASUK</button>
+  </form>
+
+  <div id="sm-feedback" class="sm-feedback"></div>
+
+  <div id="sm-recent" class="sm-recent">
+    {% include "partials/_sm_recent.html" %}
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // ---- Akumulator jumlah pcs (1 bundle = 10 pcs) ----
+  let smTotal = 0;
+  function smSync() {
+    document.getElementById('sm-total-num').textContent = smTotal;
+    document.getElementById('sm-pcs').value = smTotal;
+  }
+  function smAdd(n) {
+    smTotal = Math.max(0, smTotal + n);
+    document.getElementById('sm-manual').value = '';
+    smSync();
+  }
+  function smReset() {
+    smTotal = 0;
+    document.getElementById('sm-manual').value = '';
+    smSync();
+  }
+  function smManual(v) {
+    const n = parseInt(v, 10);
+    smTotal = isNaN(n) ? 0 : Math.max(0, n);
+    document.getElementById('sm-total-num').textContent = smTotal;
+    document.getElementById('sm-pcs').value = smTotal;
+  }
+
+  // ---- Auto-complete SKU ----
+  function smPick(sku, nama) {
+    document.getElementById('sm-sku').value = sku;
+    const lbl = document.getElementById('sm-sku-nama');
+    lbl.textContent = nama ? ('✓ ' + nama) : '⚠ SKU tidak ada di DATABASE_STIKER';
+    lbl.className = 'sm-sku-nama ' + (nama ? 'ok' : 'warn');
+    document.getElementById('sm-suggest').innerHTML = '';
+    document.getElementById('sm-manual').focus();
+  }
+  document.getElementById('sm-suggest').addEventListener('click', function (e) {
+    const btn = e.target.closest('.sm-suggest-item');
+    if (btn) smPick(btn.dataset.sku, btn.dataset.nama || '');
+  });
+  // Enter di kolom SKU = konfirmasi SKU lalu lompat ke jumlah (bukan submit).
+  function smSkuEnter(ev) {
+    if (ev.key !== 'Enter') return;
+    ev.preventDefault();
+    const typed = document.getElementById('sm-sku').value.trim();
+    const items = document.querySelectorAll('#sm-suggest .sm-suggest-item');
+    let picked = false;
+    items.forEach(function (it) {
+      if (!picked && it.dataset.sku === typed) { smPick(it.dataset.sku, it.dataset.nama || ''); picked = true; }
+    });
+    if (!picked) {
+      document.getElementById('sm-suggest').innerHTML = '';
+      document.getElementById('sm-sku-nama').textContent = '';
+    }
+    document.getElementById('sm-manual').focus();
+  }
+
+  // ---- Setelah simpan sukses: reset form & fokus balik ke SKU ----
+  document.body.addEventListener('smSaved', function () {
+    document.getElementById('sm-form').reset();
+    smReset();
+    const lbl = document.getElementById('sm-sku-nama');
+    lbl.textContent = ''; lbl.className = 'sm-sku-nama';
+    document.getElementById('sm-suggest').innerHTML = '';
+    const i = document.getElementById('sm-sku'); if (i) i.focus();
+  });
+
+  document.getElementById('sm-sku').focus();
+</script>
+{% endblock %}

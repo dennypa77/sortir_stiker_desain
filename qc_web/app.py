@@ -42,6 +42,10 @@ from qc_stasiun import (
     set_visual_confirm,
     stats_today,
 )
+try:
+    from qc_web.stok_masuk import StokMasukService
+except ImportError:  # dijalankan langsung: python qc_web/app.py
+    from stok_masuk import StokMasukService
 
 
 def _sheet_rows_to_line_items(sheet_rows):
@@ -72,7 +76,10 @@ def _sheet_rows_to_line_items(sheet_rows):
     return list(agg.values())
 
 CONFIG_FILE = "config.json"
-WEB_HOST = "127.0.0.1"
+# Bind ke semua interface supaya HP di WiFi gudang yang sama bisa akses
+# (buka http://<IP-PC>:5057/). Browser PC tetap dibuka via 127.0.0.1 (lihat
+# run_qc_web.py). Localhost-only? ganti ke "127.0.0.1".
+WEB_HOST = "0.0.0.0"
 WEB_PORT = 5057
 
 
@@ -202,14 +209,19 @@ def create_app():
     # State proses: 1 adapter sheet (cache in-memory) dipakai semua request.
     app.config["ADAPTER"] = None
     app.config["CONN_ERROR"] = None
+    app.config["STOK_MASUK"] = None
     try:
         ss = connect_spreadsheet(load_config())
         app.config["ADAPTER"] = SheetAdapter(ss)
+        app.config["STOK_MASUK"] = StokMasukService(ss)
     except Exception as e:  # noqa: BLE001
         app.config["CONN_ERROR"] = str(e)
 
     def adapter():
         return app.config["ADAPTER"]
+
+    def stok_masuk_svc():
+        return app.config["STOK_MASUK"]
 
     @app.context_processor
     def _globals():
@@ -495,6 +507,96 @@ def create_app():
         return (
             render_template("partials/_stats.html", stats=stats_today(),
                             total=total, pending=pending, refresh_msg=msg),
+            200,
+            _hx({"playSetup": ""}),
+        )
+
+    # ============================================================
+    # INPUT STOK MASUK (mobile-first, tulis ke LOG_MASUK)
+    # ============================================================
+    @app.route("/stok-masuk")
+    def stok_masuk():
+        svc = stok_masuk_svc()
+        return render_template(
+            "stok_masuk.html",
+            recent=svc.recent() if svc else [],
+            conn_error=app.config["CONN_ERROR"],
+        )
+
+    @app.route("/stok-masuk/suggest")
+    def stok_masuk_suggest():
+        svc = stok_masuk_svc()
+        q = (request.args.get("sku") or "").strip()
+        items = []
+        if svc and q:
+            try:
+                items = svc.suggest(q)
+            except Exception:  # noqa: BLE001
+                items = []
+        return render_template("partials/_sm_suggest.html", items=items, q=q)
+
+    @app.route("/stok-masuk", methods=["POST"])
+    def stok_masuk_submit():
+        svc = stok_masuk_svc()
+        sku = (request.form.get("sku") or "").strip()
+        pcs_raw = (request.form.get("pcs") or "").strip()
+
+        def _result(status, kind, trigger=None, entry=None):
+            return (
+                render_template(
+                    "partials/_sm_result.html",
+                    status=status, status_kind=kind,
+                    entry=entry, recent=svc.recent() if svc else [],
+                ),
+                200,
+                _hx(trigger),
+            )
+
+        if not svc:
+            return _result("Koneksi sheet belum siap. Cek config & restart.",
+                           "error", {"playMismatch": ""})
+        if not sku:
+            return _result("SKU belum diisi.", "error", {"playMismatch": ""})
+        try:
+            pcs = int(pcs_raw)
+        except (TypeError, ValueError):
+            return _result("Jumlah pcs tidak valid.", "error", {"playMismatch": ""})
+        if pcs <= 0:
+            return _result("Jumlah pcs harus lebih dari 0.", "error", {"playMismatch": ""})
+
+        nama = svc.lookup_nama(sku)
+        try:
+            entry = svc.append(sku, pcs)
+        except Exception as e:  # noqa: BLE001
+            return _result(f"Gagal simpan ke LOG_MASUK: {e}", "error",
+                           {"playMismatch": ""})
+
+        if nama is None:
+            msg = f"✔ Tersimpan: SKU {entry.sku} — {entry.pcs} pcs (⚠ SKU tidak ada di DATABASE_STIKER)"
+            kind = "warn"
+        else:
+            msg = f"✔ Tersimpan: {entry.sku} {nama} — {entry.pcs} pcs"
+            kind = "ok"
+        return _result(msg, kind,
+                       {"playComplete": "", "smSaved": "", "qcSpeak": {"text": "Tersimpan"}},
+                       entry=entry)
+
+    @app.route("/stok-masuk/hapus/<int:row>", methods=["POST"])
+    def stok_masuk_hapus(row):
+        svc = stok_masuk_svc()
+        if not svc:
+            status, kind = "Koneksi sheet belum siap.", "error"
+        else:
+            try:
+                e = svc.undo(row)
+                status = f"↩ Dihapus: {e.sku} — {e.pcs} pcs"
+                kind = "info"
+            except Exception as ex:  # noqa: BLE001
+                status, kind = str(ex), "error"
+        return (
+            render_template("partials/_sm_result.html", status=status,
+                            status_kind=kind, entry=None,
+                            recent=svc.recent() if svc else []),
             200,
             _hx({"playSetup": ""}),
         )

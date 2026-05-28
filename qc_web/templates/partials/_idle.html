@@ -29,8 +29,11 @@
     {% include "partials/_stats.html" %}
   </div>
 
-  <form hx-post="{{ url_for('refresh') }}" hx-target="#stats-bar" hx-swap="innerHTML"
-        class="refresh-form">
-    <button type="submit" class="btn btn-cyan">Refresh Data</button>
-  </form>
+  <div class="refresh-form">
+    <form hx-post="{{ url_for('refresh') }}" hx-target="#stats-bar" hx-swap="innerHTML"
+          style="display:inline">
+      <button type="submit" class="btn btn-cyan">Refresh Data</button>
+    </form>
+    <a href="{{ url_for('stok_masuk') }}" class="btn btn-green">📥 Input Stok Masuk</a>
+  </div>
 </section>

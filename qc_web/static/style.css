@@ -169,3 +169,79 @@ kbd {
   .scan-pane { position: static; }
   .qc-grid { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* ---------- INPUT STOK MASUK (mobile-first) ---------- */
+.sm-wrap { max-width: 560px; margin: 0 auto; }
+.sm-head { text-align: center; margin-bottom: 16px; }
+.sm-head h2 { margin: 6px 0 6px; font-size: 24px; }
+.sm-back {
+  display: inline-block; color: var(--cyan); text-decoration: none;
+  font-size: 13px; font-weight: 700; margin-bottom: 4px;
+}
+.sm-card {
+  background: var(--panel); border: 2px solid var(--border);
+  border-radius: 14px; padding: 22px;
+}
+.sm-label {
+  display: block; font-size: 12px; font-weight: 700; color: var(--info);
+  text-transform: uppercase; letter-spacing: .4px; margin: 16px 0 6px;
+}
+.sm-card > .sm-label:first-child { margin-top: 0; }
+
+/* Auto-complete */
+.sm-suggest { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
+.sm-suggest-item {
+  display: flex; align-items: center; gap: 10px; text-align: left;
+  background: var(--card); border: 1px solid #334155; border-radius: 8px;
+  padding: 10px 12px; color: var(--text); cursor: pointer; font-family: inherit;
+}
+.sm-suggest-item:hover, .sm-suggest-item:focus { border-color: var(--border); }
+.sm-suggest-sku { font-size: 16px; font-weight: 800; min-width: 56px; }
+.sm-suggest-nama { font-size: 13px; color: var(--info); }
+.sm-suggest-empty { font-size: 12px; color: var(--muted); padding: 8px 4px; }
+.sm-sku-nama { min-height: 18px; font-size: 13px; font-weight: 700; margin-top: 6px; }
+.sm-sku-nama.ok { color: var(--hijau); }
+.sm-sku-nama.warn { color: var(--kuning); }
+
+/* Jumlah */
+.sm-total {
+  font-size: 26px; font-weight: 800; text-align: center; margin: 4px 0 12px;
+}
+.sm-total #sm-total-num { color: var(--hijau); }
+.sm-chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.chip {
+  padding: 16px 0; border: 1px solid var(--border); border-radius: 10px;
+  background: #0b1220; color: var(--text); font-size: 17px; font-weight: 800;
+  cursor: pointer; font-family: inherit;
+}
+.chip:active { background: var(--border); }
+.chip-loose { grid-column: span 2; border-color: var(--cyan); color: var(--cyan); }
+.chip-reset { grid-column: span 2; border-color: #475569; color: var(--muted); font-size: 14px; }
+.sm-manual {
+  display: flex; align-items: center; gap: 10px; margin: 14px 0 4px;
+  font-size: 13px; color: var(--info);
+}
+.sm-manual input {
+  flex: 1; padding: 12px; border-radius: 8px; border: 1px solid #334155;
+  background: #0b1220; color: var(--text); font-size: 18px; font-weight: 700;
+  text-align: center; font-family: inherit;
+}
+.sm-card .btn-lg { margin-top: 18px; }
+
+/* Feedback & daftar terakhir */
+.sm-feedback { text-align: center; min-height: 22px; margin: 16px 0 4px; }
+.sm-recent { margin-top: 10px; }
+.sm-recent-title { font-size: 13px; color: var(--info); margin: 0 0 8px; }
+.sm-recent-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.sm-recent-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  background: var(--panel); border: 1px solid #334155; border-radius: 8px; padding: 8px 12px;
+}
+.sm-recent-info { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.sm-recent-sku { font-size: 15px; font-weight: 800; }
+.sm-recent-nama { font-size: 12px; color: var(--info); }
+.sm-recent-time { font-size: 11px; color: var(--muted); }
+.sm-recent-act { display: flex; align-items: center; gap: 10px; }
+.sm-recent-pcs { font-size: 14px; font-weight: 700; color: var(--hijau); white-space: nowrap; }
+.btn-xs { padding: 5px 10px; font-size: 11px; }
+

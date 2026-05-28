@@ -1,0 +1,6 @@
+{% if status %}
+  <div class="idle-status idle-status-{{ status_kind }}">{{ status }}</div>
+{% endif %}
+<div id="sm-recent" class="sm-recent" hx-swap-oob="true">
+  {% include "partials/_sm_recent.html" %}
+</div>
