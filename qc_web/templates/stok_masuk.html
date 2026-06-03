@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Input Stok Masuk{% endblock %}
+{% block title %}Stok Pending{% endblock %}
 {% block content %}
 <section class="sm-wrap">
   {% if conn_error %}
@@ -11,8 +11,10 @@
 
   <div class="sm-head">
     <a href="{{ url_for('index') }}" class="sm-back">← QC Resi</a>
-    <h2>Input Stok Masuk</h2>
-    <p class="muted">Hitung fisik → ketik SKU → isi jumlah → Simpan. Langsung masuk ke sheet LOG_MASUK.</p>
+    <h2>Stok Pending</h2>
+    <p class="muted">Hitung fisik → ketik SKU → isi jumlah → Simpan ke pending.
+      Belum dianggap stok gudang. Setelah barang benar-benar masuk rak, klik
+      <b>Masukkan ke Gudang</b> → baru tercatat di LOG_MASUK.</p>
     <a href="{{ url_for('qr_page', path='/stok-masuk') }}" class="sm-back" target="_blank">📱 Tampilkan QR halaman ini</a>
   </div>
 
@@ -40,13 +42,13 @@
     </label>
     <input type="hidden" name="pcs" id="sm-pcs" value="0">
 
-    <button type="submit" class="btn btn-green btn-block btn-lg">SIMPAN KE LOG MASUK</button>
+    <button type="submit" class="btn btn-green btn-block btn-lg">SIMPAN KE PENDING</button>
   </form>
 
   <div id="sm-feedback" class="sm-feedback"></div>
 
-  <div id="sm-recent" class="sm-recent">
-    {% include "partials/_sm_recent.html" %}
+  <div id="sm-pending" class="sm-recent">
+    {% include "partials/_sm_pending.html" %}
   </div>
 </section>
 {% endblock %}

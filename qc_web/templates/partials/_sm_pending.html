@@ -1,0 +1,48 @@
+{% if pending %}
+  <h3 class="sm-recent-title">Stok Pending ({{ pending|length }})</h3>
+  <button type="button" class="btn btn-green btn-block sm-promote-all"
+          hx-post="{{ url_for('stok_pending_promote_all') }}"
+          hx-target="#sm-feedback" hx-swap="innerHTML"
+          hx-confirm="Masukkan SEMUA {{ pending|length }} item pending ke gudang (LOG_MASUK)? Pastikan fisik sudah di rak.">
+    📦 Masukkan Semua ke Gudang
+  </button>
+  <ul class="sm-recent-list">
+    {% for e in pending %}
+      <li class="sm-recent-item sm-pending-item">
+        <form class="sm-pending-row">
+          <input type="hidden" name="sku" value="{{ e.sku }}">
+          <div class="sm-recent-info">
+            <span class="sm-recent-sku">{{ e.sku }}</span>
+            <span class="sm-recent-time">{{ e.tanggal }}{% if e.operator %} · {{ e.operator }}{% endif %}</span>
+          </div>
+          <div class="sm-pending-edit">
+            <input type="number" name="pcs" min="1" inputmode="numeric"
+                   value="{{ e.pcs }}" class="sm-pending-pcs">
+            <span class="muted">pcs</span>
+            <button type="button" class="btn btn-grey btn-xs"
+                    hx-post="{{ url_for('stok_pending_edit', row=e.row) }}"
+                    hx-include="closest form"
+                    hx-target="#sm-feedback" hx-swap="innerHTML"
+                    title="Simpan perubahan pcs">✎ Ubah</button>
+          </div>
+          <div class="sm-pending-act">
+            <button type="button" class="btn btn-green btn-xs"
+                    hx-post="{{ url_for('stok_pending_promote', row=e.row) }}"
+                    hx-include="closest form"
+                    hx-target="#sm-feedback" hx-swap="innerHTML"
+                    hx-confirm="Masukkan {{ e.sku }} ke gudang (LOG_MASUK)? Pastikan fisik sudah di rak.">
+              📦 Masukkan
+            </button>
+            <button type="button" class="btn btn-grey btn-xs"
+                    hx-post="{{ url_for('stok_pending_hapus', row=e.row) }}"
+                    hx-include="closest form"
+                    hx-target="#sm-feedback" hx-swap="innerHTML"
+                    hx-confirm="Hapus {{ e.sku }} ({{ e.pcs }} pcs) dari pending?">Hapus</button>
+          </div>
+        </form>
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <p class="muted">Belum ada stok pending. Input di atas untuk mulai mendata.</p>
+{% endif %}

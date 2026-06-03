@@ -44,8 +44,10 @@ from qc_stasiun import (
 )
 try:
     from qc_web.stok_masuk import StokMasukService
+    from qc_web.stok_pending import StokPendingService
 except ImportError:  # dijalankan langsung: python qc_web/app.py
     from stok_masuk import StokMasukService
+    from stok_pending import StokPendingService
 
 
 def _sheet_rows_to_line_items(sheet_rows):
@@ -234,10 +236,13 @@ def create_app():
     app.config["ADAPTER"] = None
     app.config["CONN_ERROR"] = None
     app.config["STOK_MASUK"] = None
+    app.config["STOK_PENDING"] = None
     try:
         ss = connect_spreadsheet(load_config())
         app.config["ADAPTER"] = SheetAdapter(ss)
-        app.config["STOK_MASUK"] = StokMasukService(ss)
+        sm = StokMasukService(ss)
+        app.config["STOK_MASUK"] = sm
+        app.config["STOK_PENDING"] = StokPendingService(ss, sm)
     except Exception as e:  # noqa: BLE001
         app.config["CONN_ERROR"] = str(e)
 
@@ -246,6 +251,9 @@ def create_app():
 
     def stok_masuk_svc():
         return app.config["STOK_MASUK"]
+
+    def stok_pending_svc():
+        return app.config["STOK_PENDING"]
 
     @app.context_processor
     def _globals():
@@ -536,56 +544,135 @@ def create_app():
         )
 
     # ============================================================
-    # INPUT STOK MASUK (mobile-first, tulis ke LOG_MASUK)
+    # STOK PENDING (mobile-first): input QC -> tab STOK_PENDING.
+    # Belum dianggap stok ada di gudang. Saat fisik benar-benar masuk
+    # rak, di-"Masukkan ke Gudang" -> append LOG_MASUK + hapus pending.
     # ============================================================
+    def _pending_list():
+        svc = stok_pending_svc()
+        if not svc:
+            return []
+        try:
+            return svc.list_all()
+        except Exception:  # noqa: BLE001
+            return []
+
+    def _sm_result(status, kind, trigger=None):
+        """Render feedback + OOB-swap daftar pending terbaru."""
+        return (
+            render_template(
+                "partials/_sm_result.html",
+                status=status, status_kind=kind, pending=_pending_list(),
+            ),
+            200,
+            _hx(trigger),
+        )
+
     @app.route("/stok-masuk")
     def stok_masuk():
-        svc = stok_masuk_svc()
         return render_template(
             "stok_masuk.html",
-            recent=svc.recent() if svc else [],
+            pending=_pending_list(),
             conn_error=app.config["CONN_ERROR"],
         )
 
     @app.route("/stok-masuk", methods=["POST"])
     def stok_masuk_submit():
-        svc = stok_masuk_svc()
+        svc = stok_pending_svc()
         sku = (request.form.get("sku") or "").strip()
         pcs_raw = (request.form.get("pcs") or "").strip()
 
-        def _result(status, kind, trigger=None, entry=None):
-            return (
-                render_template(
-                    "partials/_sm_result.html",
-                    status=status, status_kind=kind,
-                    entry=entry, recent=svc.recent() if svc else [],
-                ),
-                200,
-                _hx(trigger),
-            )
-
         if not svc:
-            return _result("Koneksi sheet belum siap. Cek config & restart.",
-                           "error", {"playMismatch": ""})
+            return _sm_result("Koneksi sheet belum siap. Cek config & restart.",
+                              "error", {"playMismatch": ""})
         if not sku:
-            return _result("SKU belum diisi.", "error", {"playMismatch": ""})
+            return _sm_result("SKU belum diisi.", "error", {"playMismatch": ""})
         try:
             pcs = int(pcs_raw)
         except (TypeError, ValueError):
-            return _result("Jumlah pcs tidak valid.", "error", {"playMismatch": ""})
+            return _sm_result("Jumlah pcs tidak valid.", "error", {"playMismatch": ""})
         if pcs <= 0:
-            return _result("Jumlah pcs harus lebih dari 0.", "error", {"playMismatch": ""})
+            return _sm_result("Jumlah pcs harus lebih dari 0.", "error",
+                              {"playMismatch": ""})
 
         try:
-            entry = svc.append(sku, pcs)
+            entry = svc.add(sku, pcs, operator=operator_name())
         except Exception as e:  # noqa: BLE001
-            return _result(f"Gagal simpan ke LOG_MASUK: {e}", "error",
-                           {"playMismatch": ""})
+            return _sm_result(f"Gagal simpan ke STOK_PENDING: {e}", "error",
+                              {"playMismatch": ""})
 
-        msg = f"✔ Tersimpan: {entry.sku} — {entry.pcs} pcs"
-        return _result(msg, "ok",
-                       {"playComplete": "", "smSaved": "", "qcSpeak": {"text": "Tersimpan"}},
-                       entry=entry)
+        msg = f"✔ Masuk pending: {entry.sku} — {entry.pcs} pcs"
+        return _sm_result(
+            msg, "ok",
+            {"playComplete": "", "smSaved": "", "qcSpeak": {"text": "Masuk pending"}},
+        )
+
+    @app.route("/stok-pending/edit/<int:row>", methods=["POST"])
+    def stok_pending_edit(row):
+        svc = stok_pending_svc()
+        sku = (request.form.get("sku") or "").strip()
+        pcs_raw = (request.form.get("pcs") or "").strip()
+        if not svc:
+            return _sm_result("Koneksi sheet belum siap.", "error", {"playMismatch": ""})
+        try:
+            pcs = int(pcs_raw)
+        except (TypeError, ValueError):
+            return _sm_result("Jumlah pcs tidak valid.", "error", {"playMismatch": ""})
+        try:
+            svc.edit(row, sku, pcs)
+        except Exception as e:  # noqa: BLE001
+            return _sm_result(str(e), "error", {"playMismatch": ""})
+        return _sm_result(f"✔ {sku} diubah jadi {pcs} pcs", "ok", {"playSetup": ""})
+
+    @app.route("/stok-pending/hapus/<int:row>", methods=["POST"])
+    def stok_pending_hapus(row):
+        svc = stok_pending_svc()
+        sku = (request.form.get("sku") or "").strip()
+        if not svc:
+            return _sm_result("Koneksi sheet belum siap.", "error", {"playMismatch": ""})
+        try:
+            e = svc.delete(row, sku)
+            return _sm_result(f"↩ Dihapus dari pending: {e.sku} — {e.pcs} pcs",
+                              "info", {"playSetup": ""})
+        except Exception as ex:  # noqa: BLE001
+            return _sm_result(str(ex), "error", {"playMismatch": ""})
+
+    @app.route("/stok-pending/promote/<int:row>", methods=["POST"])
+    def stok_pending_promote(row):
+        svc = stok_pending_svc()
+        sku = (request.form.get("sku") or "").strip()
+        if not svc:
+            return _sm_result("Koneksi sheet belum siap.", "error", {"playMismatch": ""})
+        try:
+            e = svc.promote(row, sku)
+            return _sm_result(
+                f"✔ Masuk gudang: {e.sku} — {e.pcs} pcs (tercatat di LOG_MASUK)",
+                "ok", {"playComplete": "", "qcSpeak": {"text": "Masuk gudang"}},
+            )
+        except Exception as ex:  # noqa: BLE001
+            return _sm_result(str(ex), "error", {"playMismatch": ""})
+
+    @app.route("/stok-pending/promote-all", methods=["POST"])
+    def stok_pending_promote_all():
+        svc = stok_pending_svc()
+        if not svc:
+            return _sm_result("Koneksi sheet belum siap.", "error", {"playMismatch": ""})
+        try:
+            count, errors = svc.promote_all()
+        except Exception as ex:  # noqa: BLE001
+            return _sm_result(str(ex), "error", {"playMismatch": ""})
+        if count == 0 and not errors:
+            return _sm_result("Tidak ada stok pending untuk dimasukkan.", "info")
+        if errors:
+            detail = " | ".join(errors[:3]) + (" …" if len(errors) > 3 else "")
+            return _sm_result(
+                f"⚠ {count} masuk gudang, {len(errors)} gagal: {detail}",
+                "error", {"playMismatch": ""},
+            )
+        return _sm_result(
+            f"✔ {count} item masuk gudang (tercatat di LOG_MASUK).",
+            "ok", {"playComplete": "", "qcSpeak": {"text": "Semua masuk gudang"}},
+        )
 
     @app.route("/qr")
     def qr_page():
@@ -621,26 +708,6 @@ def create_app():
                     svg = svg[end + 2:].lstrip()
         return render_template(
             "qr.html", url=url, svg=svg, ips=ips, chosen=chosen, path=path,
-        )
-
-    @app.route("/stok-masuk/hapus/<int:row>", methods=["POST"])
-    def stok_masuk_hapus(row):
-        svc = stok_masuk_svc()
-        if not svc:
-            status, kind = "Koneksi sheet belum siap.", "error"
-        else:
-            try:
-                e = svc.undo(row)
-                status = f"↩ Dihapus: {e.sku} — {e.pcs} pcs"
-                kind = "info"
-            except Exception as ex:  # noqa: BLE001
-                status, kind = str(ex), "error"
-        return (
-            render_template("partials/_sm_result.html", status=status,
-                            status_kind=kind, entry=None,
-                            recent=svc.recent() if svc else []),
-            200,
-            _hx({"playSetup": ""}),
         )
 
     return app

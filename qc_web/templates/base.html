@@ -187,8 +187,11 @@
       if (p.indexOf('/reject') >= 0) return 'Menyimpan reject — mengirim ke Google Sheet…';
       if (p.indexOf('/resi/scan') >= 0) return 'Mencari resi di sheet…';
       if (p.indexOf('/refresh') >= 0) return 'Memuat ulang data sheet…';
-      if (p.indexOf('/stok-masuk/hapus') >= 0) return 'Menghapus entri — update Google Sheet…';
-      if (/\/stok-masuk$/.test(p)) return 'Menyimpan stok masuk — mengirim ke Google Sheet…';
+      if (p.indexOf('/stok-pending/promote-all') >= 0) return 'Memindahkan semua pending ke gudang — update Google Sheet…';
+      if (p.indexOf('/stok-pending/promote') >= 0) return 'Memasukkan ke gudang (LOG_MASUK)…';
+      if (p.indexOf('/stok-pending/hapus') >= 0) return 'Menghapus dari pending — update Google Sheet…';
+      if (p.indexOf('/stok-pending/edit') >= 0) return 'Menyimpan perubahan — update Google Sheet…';
+      if (/\/stok-masuk$/.test(p)) return 'Menyimpan ke stok pending — mengirim ke Google Sheet…';
       return null;  // scan pack / visual confirm / cancel = lokal & cepat, tanpa overlay
     }
     document.body.addEventListener('htmx:beforeRequest', function (e) {

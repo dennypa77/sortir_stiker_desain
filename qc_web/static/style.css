@@ -229,6 +229,21 @@ kbd {
 .sm-recent-pcs { font-size: 14px; font-weight: 700; color: var(--hijau); white-space: nowrap; }
 .btn-xs { padding: 5px 10px; font-size: 11px; }
 
+/* Stok pending: tombol pindah-semua + baris dengan edit pcs & aksi */
+.sm-promote-all { margin: 0 0 12px; }
+.sm-pending-item { padding: 0; }
+.sm-pending-row {
+  display: flex; flex-direction: column; gap: 8px; width: 100%; padding: 10px 12px;
+}
+.sm-pending-edit { display: flex; align-items: center; gap: 8px; }
+.sm-pending-pcs {
+  width: 90px; padding: 6px 8px; font-size: 15px; font-weight: 700;
+  background: var(--bg); color: var(--text); border: 1px solid #334155; border-radius: 6px;
+}
+.sm-pending-edit .btn-xs { margin-left: auto; }
+.sm-pending-act { display: flex; gap: 8px; }
+.sm-pending-act .btn { flex: 1; }
+
 /* ---------- HALAMAN QR ---------- */
 .qr-wrap { max-width: 560px; margin: 0 auto; text-align: center; }
 .qr-head h2 { margin: 6px 0 8px; font-size: 22px; }
